@@ -2,401 +2,66 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Invitation</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --c1: #4C9CDE;
-      --c2: #96B3D6;
-      --c3: #FBF9F6;
-      --c4: #ADC7E0;
-      --c5: #C4D4E7;
-      --rose: #C2A4AF;
-      --white: #FFFFFF;
-      --ink: #3C648C;
-      --muted: #6B6070;
-      --line: rgba(76, 156, 222, 0.18);
-      --card-shadow: 0 22px 50px rgba(76, 156, 222, 0.22);
-      --radius-lg: 24px;
-      --radius-md: 16px;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: 'Outfit', sans-serif;
-      color: var(--ink);
-      background:
-        radial-gradient(circle at 14% 12%, rgba(150, 179, 214, 0.24), transparent 34%),
-        radial-gradient(circle at 84% 90%, rgba(173, 199, 224, 0.22), transparent 34%),
-        linear-gradient(145deg, var(--white) 0%, var(--c3) 48%, #f7f9fc 100%);
-      padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-      display: grid;
-      place-items: center;
-      overflow-x: hidden;
-    }
-
-    #confetti-bg {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    .shell {
-      width: min(980px, 100%);
-      border-radius: 30px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid var(--line);
-      box-shadow: var(--card-shadow);
-      overflow: hidden;
-      backdrop-filter: blur(8px);
-      position: relative;
-      z-index: 1;
-    }
-
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 14px clamp(16px, 4vw, 28px);
-      border-bottom: 1px solid var(--line);
-      background: linear-gradient(90deg, rgba(150, 179, 214, 0.16), rgba(255, 255, 255, 0.72));
-    }
-
-    .brand {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--c1);
-      font-weight: 700;
-    }
-
-    .content {
-      padding: clamp(20px, 5vw, 40px);
-      display: grid;
-      gap: clamp(26px, 4.8vw, 44px);
-    }
-
-    .header,
-    .buttons-container,
-    .meta {
-      opacity: 0;
-      transform: translateY(16px);
-      transition: opacity 0.75s ease, transform 0.75s ease;
-    }
-
-    .show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .meta {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.15em;
-      font-weight: 700;
-      color: var(--c2);
-    }
-
-    .header {
-      margin: 0;
-      font-size: clamp(23px, 4.9vw, 38px);
-      line-height: 1.03;
-      letter-spacing: -0.02em;
-      color: var(--c1);
-      font-weight: 800;
-      max-width: 16ch;
-    }
-
-    .buttons-container {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .button {
-      border: 0;
-      border-radius: 14px;
-      min-height: 50px;
-      padding: 10px 14px;
-      font-family: inherit;
-      font-size: clamp(13px, 2.8vw, 16px);
-      font-weight: 700;
-      cursor: pointer;
-      color: var(--white);
-      background: linear-gradient(120deg, var(--c1), var(--c2));
-      box-shadow: 0 12px 22px rgba(76, 156, 222, 0.24);
-      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-    }
-
-    .button:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 28px rgba(76, 156, 222, 0.28);
-      filter: saturate(1.08);
-    }
-
-    .success-container,
-    .loading-container,
-    .refusal-form,
-    .result-container {
-      display: none;
-      gap: 12px;
-      animation: fadeIn 0.55s ease forwards;
-    }
-
-    .success-container {
-      width: min(460px, 100%);
-      margin-inline: auto;
-    }
-
-    .success-container.show,
-    .loading-container.show,
-    .refusal-form.show,
-    .result-container.show {
-      display: grid;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .success-text {
-      margin: 0;
-      font-size: clamp(14px, 2.9vw, 17px);
-      color: var(--c1);
-      font-weight: 700;
-      text-align: left;
-    }
-
-    .success-gif,
-    .loading-gif,
-    .patience-gif {
-      width: min(460px, 100%);
-      justify-self: center;
-      border-radius: 16px;
-      border: 1px solid var(--line);
-      overflow: hidden;
-      box-shadow: 0 12px 26px rgba(76, 156, 222, 0.22);
-    }
-
-    .refusal-form {
-      gap: 10px;
-    }
-
-    .refusal-label {
-      font-size: clamp(15px, 3.1vw, 18px);
-      font-weight: 700;
-      color: var(--c1);
-    }
-
-    .refusal-form textarea {
-      width: 100%;
-      min-height: 130px;
-      resize: none;
-      border: 1px solid rgba(76, 156, 222, 0.22);
-      border-radius: 14px;
-      padding: 12px;
-      font-family: 'Outfit', sans-serif;
-      font-size: clamp(14px, 3vw, 16px);
-      color: var(--ink);
-      outline: none;
-      background: var(--white);
-      transition: border-color 0.2s ease, transform 0.2s ease;
-    }
-
-    .refusal-form textarea:focus {
-      border-color: var(--c2);
-      transform: translateY(-1px);
-    }
-
-    .admin-message {
-      margin: 0;
-      font-size: clamp(14px, 3vw, 17px);
-      line-height: 1.55;
-      color: var(--ink);
-      padding: 14px;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: linear-gradient(145deg, rgba(194, 164, 175, 0.13), rgba(255, 255, 255, 0.95));
-    }
-
-    .admin-message .highlight {
-      color: var(--c1);
-      display: block;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
-
-    .confetti {
-      position: absolute;
-      width: 8px;
-      height: 8px;
-      border-radius: 2px;
-      opacity: 0.9;
-      top: -10px;
-      pointer-events: none;
-      animation: fall linear forwards;
-      z-index: 0;
-    }
-
-    @keyframes fall {
-      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
-    }
-
-    @media (max-width: 700px) {
-      .topbar {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-
-      .buttons-container {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF9F6">
+  <title>Invitation · To you</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 28S3 20 3 11.5C3 7 6.4 4.5 9.7 4.5c2.6 0 4.7 1.4 6.3 3.8 1.6-2.4 3.7-3.8 6.3-3.8C25.6 4.5 29 7 29 11.5 29 20 16 28 16 28z' fill='%23a5667b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Outfit:wght@300..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
-  <div id="confetti-bg"></div>
+  <canvas id="confetti"></canvas>
 
-  <main class="shell">
-    <header class="topbar">
-      <span class="brand">To You · New edition</span>
+  <main class="page">
+    <header class="masthead">
+      <span class="brand">To <span>you</span></span>
+      <ol class="steps" aria-label="Chapitre 5 sur 5">
+        <li class="is-on"></li><li class="is-on"></li><li class="is-on"></li><li class="is-on"></li><li class="is-now"></li>
+      </ol>
     </header>
 
-    <section class="content">
-      <div class="meta" id="meta">Dernière question</div>
+    <p class="chapter rise" style="--i:0">Chapitre V · Dernière question</p>
+    <h1 class="title question rise" id="header" style="--i:1">Rendez-vous à <em>19h</em> chez moi ce soir ?</h1>
 
-      <h1 class="header" id="header">Rendez-vous à 19h chez moi ce soir ?</h1>
+    <div class="choices rise" id="buttons-container" style="--i:3">
+      <button class="btn btn--rose" id="yes-button">Oui</button>
+      <button class="btn btn--ghost" id="no-button">Non</button>
+    </div>
 
-      <div class="buttons-container" id="buttons-container">
-        <button class="button" id="yes-button">Oui</button>
-        <button class="button" id="no-button">Non</button>
-      </div>
-
-      <div class="loading-container" id="loading-container">
+    <div class="flow" id="loading-container">
+      <figure class="polaroid" style="--tilt:2deg">
         <img src="non.gif" alt="Chargement" class="loading-gif">
-      </div>
+      </figure>
+    </div>
 
-      <div class="refusal-form" id="refusal-form">
-        <div class="refusal-label">
-          Merci de justifier la raison de ce refus :
-        </div>
-        <textarea id="refusal-message" placeholder="Écris ta réponse ici..."></textarea>
-        <button class="button" id="submit-refusal">Envoyer</button>
-      </div>
+    <div class="flow" id="refusal-form">
+      <label class="refusal-label" for="refusal-message">Merci de justifier la raison de ce refus :</label>
+      <textarea id="refusal-message" placeholder="Écris ta réponse ici..."></textarea>
+      <button class="btn btn--block" id="submit-refusal">Envoyer</button>
+    </div>
 
-      <div class="result-container" id="result-container">
-        <div class="admin-message">
-          <span class="highlight">La réponse a bien été enregistrée.</span>
-          Elle sera traitée dans un délai estimé de quelques minutes.
-          Merci de ta patience.
-        </div>
+    <div class="flow" id="result-container">
+      <div class="admin-message">
+        <span class="hl">La réponse a bien été enregistrée.</span>
+        Elle sera traitée dans un délai estimé de quelques minutes.
+        Merci de ta patience.
+      </div>
+      <figure class="polaroid" style="--tilt:-2deg">
         <img src="patience.gif" alt="Patience" class="patience-gif">
-      </div>
+      </figure>
+    </div>
 
-      <div class="success-container" id="success-container">
-        <div class="success-text">J'ai hâte de te retrouver ! &hearts;</div>
+    <div class="flow" id="success-container">
+      <p class="love-note">J'ai hâte de te retrouver ! <span class="heart">&hearts;</span></p>
+      <figure class="polaroid" style="--tilt:-2deg">
         <img src="oui.gif" alt="Joie" class="success-gif">
-      </div>
-    </section>
+      </figure>
+    </div>
   </main>
 
-  <script>
-    const meta = document.getElementById('meta');
-    const header = document.getElementById('header');
-    const buttonsContainer = document.getElementById('buttons-container');
-    const yesButton = document.getElementById('yes-button');
-    const noButton = document.getElementById('no-button');
-    const successContainer = document.getElementById('success-container');
-    const loadingContainer = document.getElementById('loading-container');
-    const refusalForm = document.getElementById('refusal-form');
-    const submitRefusal = document.getElementById('submit-refusal');
-    const refusalMessage = document.getElementById('refusal-message');
-    const resultContainer = document.getElementById('result-container');
-    const bg = document.getElementById('confetti-bg');
-    const endpoint = 'https://formsubmit.co/ajax/coralieludwig@outlook.fr';
-
-    async function sendResponse(message) {
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            _subject: 'Reponse site to-you',
-            _captcha: 'false',
-            message
-          })
-        });
-
-        return response.ok;
-      } catch (error) {
-        console.log(error);
-        return false;
-      }
-    }
-
-    window.addEventListener('load', () => {
-      setTimeout(() => meta.classList.add('show'), 80);
-      setTimeout(() => header.classList.add('show'), 240);
-      setTimeout(() => buttonsContainer.classList.add('show'), 430);
-    });
-
-    function launchConfetti() {
-      const confettiPalette = ['#4C9CDE', '#96B3D6', '#ADC7E0', '#C4D4E7', '#C2A4AF', '#FBF9F6'];
-      const confettiCount = 50;
-      for (let i = 0; i < confettiCount; i++) {
-        const confetti = document.createElement('div');
-        confetti.classList.add('confetti');
-        confetti.style.left = Math.random() * window.innerWidth + 'px';
-        confetti.style.width = confetti.style.height = Math.random() * 7 + 6 + 'px';
-        confetti.style.backgroundColor = confettiPalette[Math.floor(Math.random() * confettiPalette.length)];
-        confetti.style.animationDuration = Math.random() * 1 + 2.5 + 's';
-        bg.appendChild(confetti);
-        setTimeout(() => confetti.remove(), 5000);
-      }
-    }
-
-    yesButton.addEventListener('click', async () => {
-      await sendResponse('Il a dit OUI ❤️');
-
-      launchConfetti();
-      buttonsContainer.style.display = 'none';
-      successContainer.classList.add('show');
-      setTimeout(() => {
-        successContainer.querySelector('.success-gif').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 200);
-    });
-
-    noButton.addEventListener('click', () => {
-      buttonsContainer.style.display = 'none';
-      loadingContainer.classList.add('show');
-
-      setTimeout(() => {
-        loadingContainer.style.display = 'none';
-        refusalForm.classList.add('show');
-      }, 1444);
-    });
-
-    submitRefusal.addEventListener('click', async () => {
-      if (!refusalMessage.value.trim()) return;
-
-      submitRefusal.disabled = true;
-      await sendResponse('Refus 😢 Raison : ' + refusalMessage.value);
-      submitRefusal.disabled = false;
-
-      refusalForm.style.display = 'none';
-      resultContainer.classList.add('show');
-    });
-  </script>
+  <script src="js/app.js?v=3" defer></script>
+  <script src="js/invitation.js?v=3" defer></script>
 </body>
 </html>

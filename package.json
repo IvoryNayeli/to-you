@@ -1,0 +1,13 @@
+{
+  "name": "to-you",
+  "private": true,
+  "description": "Petit site To You — le papier cadeau 3D (js/wrap.bundle.js) se régénère avec npm run build",
+  "scripts": {
+    "build": "esbuild src/wrap.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=js/wrap.bundle.js",
+    "serve": "python3 dev-server.py"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.170.0"
+  }
+}
