@@ -1,4 +1,4 @@
-import { createWrap } from './wrap.bundle.js?v=14';
+import { createWrap } from './wrap.bundle.js?v=15';
 
 const canvas = document.getElementById('gift-canvas');
 const tag = document.getElementById('tag');
@@ -43,7 +43,11 @@ try {
       wrap.dispose();
     },
   });
-  requestAnimationFrame(() => canvas.classList.add('is-ready'));
+  wrap.ready.then(() => requestAnimationFrame(() => canvas.classList.add('is-ready'))).catch((err) => {
+    console.warn('Nœud indisponible, version simplifiée', err);
+    wrap.dispose();
+    startFallback();
+  });
 } catch (err) {
   console.warn('WebGL indisponible, version simplifiée', err);
   startFallback();

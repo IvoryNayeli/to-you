@@ -4,7 +4,7 @@ import {
   MeshBasicMaterial, PMREMGenerator, ACESFilmicToneMapping, SRGBColorSpace, CanvasTexture,
   RepeatWrapping, DirectionalLight, HemisphereLight, PlaneGeometry, BufferGeometry,
   Float32BufferAttribute, Points, ShaderMaterial, Vector3, Color, InstancedMesh, Object3D,
-  MathUtils, DoubleSide, BackSide, InstancedBufferAttribute, TextureLoader,
+  MathUtils, DoubleSide, BackSide, InstancedBufferAttribute, LinearFilter, Line, LineBasicMaterial,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -13,13 +13,23 @@ const { clamp, lerp } = MathUtils;
 const rand = (a, b) => a + Math.random() * (b - a);
 const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 const easeInOut = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Le plus petit côté de l'écran vaut toujours BASE unités ; la caméra est à distance D.
 const BASE = 2;
 const D = 6;
 const TILE = 0.8;
-const RIBBON_W = 0.36;
 const FLAP_ANGLE = 2.1;
+
+// Nœud illustré (img/bow.svg) : viewBox, centre du nœud, taille à l'écran.
+// Le canvas du nœud descend plus bas que le dessin, car les pans s'allongent quand on tire.
+const BOW_VIEW = { x: 20, y: 36, w: 514, h: 480 };
+const BOW_KNOT = { x: 277, y: 221 };
+const BOW_YMAX = 920;
+const BOW_PX = 1.5;
+const BOW_SIZE = 2.1;
+const RIBBON_RATIO = 88 / 514; // largeur du ruban par rapport à celle du dessin
+const RIBBON_FLOAT = 0.12; // > relief maximal du papier (≈ 0.1)
 
 /* ───────────── Textures procédurales ───────────── */
 
@@ -167,6 +177,101 @@ function gridSurface(x0, x1, y0, y1, nx, ny, hinge, zFn, uvFn) {
   return geo;
 }
 
+// Ruban plat dont l'un des bouts (`vEnd` : 'a0' ou 'a1') est coupé en V de profondeur `notch`.
+// `axis` : 'y' = ruban vertical (longueur en y), 'x' = ruban horizontal. Le relief est calculé une fois.
+function stripSurface(axis, a0, a1, c0, c1, vEnd, notch, zFn) {
+  const body0 = vEnd === 'a0' ? a0 + notch : a0;
+  const body1 = vEnd === 'a1' ? a1 - notch : a1;
+  const n = Math.max(8, Math.round((body1 - body0) / 0.1));
+  const rows = [];
+  if (vEnd === 'a0') rows.push(a0);
+  for (let i = 0; i <= n; i++) rows.push(body0 + (body1 - body0) * (i / n));
+  if (vEnd === 'a1') rows.push(a1);
+  const cols = [c0, (c0 + c1) / 2, c1];
+  const pos = [];
+  const uv = [];
+  rows.forEach((r, i) => {
+    const isEnd = (vEnd === 'a0' && i === 0) || (vEnd === 'a1' && i === rows.length - 1);
+    cols.forEach((c, j) => {
+      const along = isEnd && j === 1 ? (vEnd === 'a0' ? a0 + notch : a1 - notch) : r;
+      const x = axis === 'y' ? c : along;
+      const y = axis === 'y' ? along : c;
+      pos.push(x, y, zFn(x, y));
+      uv.push((c - c0) / (c1 - c0), 0.5);
+    });
+  });
+  const idx = [];
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < 2; j++) {
+      const a = i * 3 + j;
+      idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo;
+}
+
+// Contour du bout en V (le reste du contour est dans la texture du ruban)
+function vOutline(axis, a0, a1, rw, vEnd, notch, zFn, material) {
+  const edge = vEnd === 'a0' ? a0 : a1;
+  const tip = vEnd === 'a0' ? a0 + notch : a1 - notch;
+  const pts = [[-rw / 2, edge], [0, tip], [rw / 2, edge]].map(([c, a]) => {
+    const x = axis === 'y' ? c : a;
+    const y = axis === 'y' ? a : c;
+    return new Vector3(x, y, zFn(x, y));
+  });
+  return new Line(new BufferGeometry().setFromPoints(pts), material);
+}
+
+/* ───────────── Nœud illustré : pièces et pose ───────────── */
+
+// Découpe img/bow.svg en pièces (queue, dessous, boucle, nœud central), chacune rasterisée à part
+async function loadBowPieces(url) {
+  const text = await (await fetch(url)).text();
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+  const ser = new XMLSerializer();
+  const defs = Array.from(doc.querySelector('defs').childNodes).map((n) => ser.serializeToString(n)).join('');
+  const knot = Array.from(doc.children)
+    .filter((n) => n.tagName !== 'defs' && n.tagName !== 'use')
+    .map((n) => ser.serializeToString(n))
+    .join('');
+  const w = Math.round(BOW_VIEW.w * BOW_PX);
+  const h = Math.round(BOW_VIEW.h * BOW_PX);
+  const load = (body) => new Promise((resolve, reject) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${BOW_VIEW.x} ${BOW_VIEW.y} ${BOW_VIEW.w} ${BOW_VIEW.h}" width="${w}" height="${h}"><defs>${defs}</defs>${body}</svg>`;
+    const url2 = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url2); resolve(img); };
+    img.onerror = reject;
+    img.src = url2;
+  });
+  const [tail, under, wing, knotImg] = await Promise.all([
+    load('<use xlink:href="#tailL"/>'),
+    load('<use xlink:href="#underL"/>'),
+    load('<use xlink:href="#wingL"/>'),
+    load(knot),
+  ]);
+  return { tail, under, wing, knot: knotImg };
+}
+
+// Pose du nœud selon l'avancement p (0 = serré, 1 = défait) :
+// les boucles rentrent dans le nœud, les pans se resserrent et s'allongent par le dessous.
+function bowPose(p) {
+  const pull = smooth(0.04, 0.5, p);
+  return {
+    rot: 5 * pull,
+    ws: 1 - 0.97 * pull,
+    wop: 1 - smooth(0.5, 0.56, p),
+    tsx: 1 - 0.58 * smooth(0.3, 0.66, p),
+    tsy: 1 + 1.5 * smooth(0.04, 0.62, p),
+    k: 1 + 0.04 * smooth(0, 0.3, p) - 0.04 * smooth(0.4, 0.7, p),
+    krot: Math.sin(p * 20) * (1 - p) * 6 * smooth(0, 0.15, p),
+  };
+}
+
 /* ───────────── Étincelles (shader) ───────────── */
 
 function makeSparkles(count, palette, tex, driftAmp) {
@@ -220,7 +325,7 @@ function makeSparkles(count, palette, tex, driftAmp) {
 /* ───────────── Scène ───────────── */
 
 export function createWrap(canvas, opts = {}) {
-  const BOW_IMAGE = opts.bowImage || 'img/bow.webp?v=7';
+  const BOW_SVG = opts.bowSvg || 'img/bow.svg?v=17';
   const reduced = !!opts.reducedMotion;
   let dprCap = 2;
   const dpr = () => Math.min(window.devicePixelRatio || 1, dprCap);
@@ -262,8 +367,9 @@ export function createWrap(canvas, opts = {}) {
   const shadowTex = stripShadowTexture();
   const stripShadowMat = new MeshBasicMaterial({
     color: 0x3a1f2c, alphaMap: shadowTex, opacity: 0.22, transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1,
+    polygonOffset: true, polygonOffsetFactor: -1, side: DoubleSide,
   });
+  const outlineMat = new LineBasicMaterial({ color: 0x5e3146 });
 
   const wrapG = new Group();
   scene.add(wrapG);
@@ -283,7 +389,7 @@ export function createWrap(canvas, opts = {}) {
   let W = 2, H = 2;
   let time = 0;
   const doors = []; // { group, sign, delay }
-  const ribbons = []; // { group, axis, dir, dist }
+  const rib = { top: null, bottom: null, hor: null, topDist: 0, horDist: 0 };
 
   // Relief fixe du papier (plis doux) : calculé une seule fois, donc des ombres stables
   function field(x, y) {
@@ -296,13 +402,12 @@ export function createWrap(canvas, opts = {}) {
       wrapG.remove(c);
     });
     doors.length = 0;
-    ribbons.length = 0;
   }
 
   function buildWrap() {
     clearWrap();
     const hw = W / 2, hh = H / 2;
-    const rw = RIBBON_W;
+    const rw = RIBBON_RATIO * BOW_SIZE * bowBase; // même proportion ruban / nœud que dans le dessin
     const uvs = 1 / TILE;
     const paperUV = (x, y) => [x * uvs, y * uvs];
     const ny = Math.max(12, Math.round(H * 9));
@@ -314,35 +419,36 @@ export function createWrap(canvas, opts = {}) {
       wrapG.add(g);
       const geo = gridSurface(sign < 0 ? -hw : 0, sign < 0 ? 0 : hw, -hh, hh, 12, ny, [sign * hw, 0], field, paperUV);
       g.add(new Mesh(geo, paperMat), new Mesh(geo, liningMat));
-      doors.push({ group: g, sign, delay: sign < 0 ? 0.5 : 0.58 });
+      doors.push({ group: g, sign, delay: sign < 0 ? 0.05 : 0.13 });
     }
 
-    // Rubans : quatre moitiés qui glissent hors de l'écran, avec leur ombre portée
-    const ribbonPiece = (x0, x1, y0, y1, axis, dir) => {
+    // Rubans : trois blocs (haut, bas, horizontal), aux bouts coupés en V, qui partent en dénouant
+    const notch = rw * 0.25;
+    const pad = 0.07;
+    const part = (axis, a0, a1, vEnd) => {
       const g = new Group();
       wrapG.add(g);
-      const across = axis === 'y' ? (x, y) => [(x - x0) / (x1 - x0), 0.5] : (x, y) => [(y - y0) / (y1 - y0), 0.5];
-      const nx = axis === 'x' ? 26 : 2;
-      const ny2 = axis === 'y' ? 26 : 2;
-      const pad = 0.07;
-      const shGeo = axis === 'y'
-        ? gridSurface(x0 - pad, x1 + pad, y0, y1, nx, ny2, [0, 0], (x, y) => field(x, y) + 0.008, (x, y) => [(x - (x0 - pad)) / (x1 - x0 + 2 * pad), 0.5])
-        : gridSurface(x0, x1, y0 - pad, y1 + pad, nx, ny2, [0, 0], (x, y) => field(x, y) + 0.008, (x, y) => [(y - (y0 - pad)) / (y1 - y0 + 2 * pad), 0.5]);
-      const sh = new Mesh(shGeo, stripShadowMat);
+      // Les rubans glissent : on les soulève au-dessus du relief maximal du papier pour qu'il ne les recouvre jamais
+      const lift = RIBBON_FLOAT + (axis === 'x' ? 0.036 : 0.022); // le ruban horizontal passe par-dessus le vertical
+      const zr = (x, y) => field(x, y) + lift;
+      const sh = new Mesh(stripSurface(axis, a0, a1, -rw / 2 - pad, rw / 2 + pad, vEnd, notch, (x, y) => field(x, y) + RIBBON_FLOAT + 0.008), stripShadowMat);
       sh.position.set(0.025, -0.035, 0);
       sh.renderOrder = 1;
-      // Le ruban horizontal passe par-dessus le vertical : hauteur distincte, donc plus de z-fighting
-      const lift = axis === 'x' ? 0.036 : 0.022;
-      const rib = new Mesh(gridSurface(x0, x1, y0, y1, nx, ny2, [0, 0], (x, y) => field(x, y) + lift, across), ribbonMat);
-      rib.renderOrder = axis === 'x' ? 3 : 2;
-      g.add(sh, rib);
-      ribbons.push({ group: g, axis, dir, dist: (axis === 'y' ? hh : hw) + 0.2 });
+      const rb = new Mesh(stripSurface(axis, a0, a1, -rw / 2, rw / 2, vEnd, notch, zr), ribbonMat);
+      rb.renderOrder = axis === 'x' ? 3 : 2;
+      g.add(sh, rb);
+      if (vEnd) {
+        const line = vOutline(axis, a0, a1, rw, vEnd, notch, (x, y) => zr(x, y) + 0.004, outlineMat);
+        line.renderOrder = axis === 'x' ? 4 : 3;
+        g.add(line);
+      }
+      return g;
     };
-    const ov = 0.03; // léger chevauchement au centre pour éviter toute couture
-    ribbonPiece(-rw / 2, rw / 2, -ov, hh, 'y', 1);
-    ribbonPiece(-rw / 2, rw / 2, -hh, ov, 'y', -1);
-    ribbonPiece(-ov, hw, -rw / 2, rw / 2, 'x', 1);
-    ribbonPiece(-hw, ov, -rw / 2, rw / 2, 'x', -1);
+    rib.top = part('y', 0, hh, 'a0');
+    rib.bottom = part('y', -hh, 0, null);
+    rib.hor = part('x', -hw - 0.15, hw + 0.1, 'a0');
+    rib.topDist = hh + 0.4;
+    rib.horDist = W + 0.65;
 
     glow.scale.set(Math.max(W, H) * 1.6, Math.max(W, H) * 1.6, 1);
     wrapG.visible = true;
@@ -354,36 +460,85 @@ export function createWrap(canvas, opts = {}) {
   scene.add(bow);
   const bowInner = new Group();
   bow.add(bowInner);
-  // Le nœud est une illustration vectorielle (img/bow.svg, exportée en img/bow.webp), viewBox 514 x 480
-  const BOW_ASPECT = 480 / 514;
-  const BOW_SIZE = 2.1;
-  const bowTex = new TextureLoader().load(BOW_IMAGE);
+
+  // Le nœud est redessiné à chaque image dans un canvas, à partir des pièces de img/bow.svg.
+  const bowCanvas = document.createElement('canvas');
+  bowCanvas.width = Math.round(BOW_VIEW.w * BOW_PX);
+  bowCanvas.height = Math.round((BOW_YMAX - BOW_VIEW.y) * BOW_PX);
+  const bowCtx = bowCanvas.getContext('2d');
+  const bowTex = new CanvasTexture(bowCanvas);
   bowTex.colorSpace = SRGBColorSpace;
-  bowTex.anisotropy = 4;
+  bowTex.generateMipmaps = false;
+  bowTex.minFilter = LinearFilter;
+  const bowUnit = BOW_SIZE / BOW_VIEW.w; // unités de scène par unité du dessin
   const bowMesh = new Mesh(
-    new PlaneGeometry(BOW_SIZE, BOW_SIZE * BOW_ASPECT),
+    new PlaneGeometry(BOW_SIZE, (BOW_YMAX - BOW_VIEW.y) * bowUnit),
     new MeshBasicMaterial({ map: bowTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
   );
-  // Le centre du nœud (y = 221) est au-dessus du centre de l'image (y = 276)
-  bowMesh.position.y = -((276 - 221) / 480) * BOW_SIZE * BOW_ASPECT;
+  // Le centre du nœud doit tomber sur l'origine du groupe
+  bowMesh.position.y = -(((BOW_VIEW.y + BOW_YMAX) / 2) - BOW_KNOT.y) * bowUnit;
   bowMesh.renderOrder = 5;
+  bowMesh.visible = false;
   bowInner.add(bowMesh);
 
   // Ombre du nœud : sa propre silhouette, teintée et décalée (deux couches pour l'adoucir).
-  // Elle reste attachée au nœud, donc suit son mouvement sans artefact.
-  const bowShadows = [[0.05, -0.065, 1.02, 0.2], [0.085, -0.1, 1.07, 0.1]].map(([dx, dy, sc, op]) => {
+  const bowShadows = [[0.05, -0.065, 0.2], [0.085, -0.1, 0.1]].map(([dx, dy, op]) => {
     const m = new Mesh(
       bowMesh.geometry,
       new MeshBasicMaterial({ map: bowTex, color: 0x3a1f2c, transparent: true, opacity: op, depthTest: false, depthWrite: false, toneMapped: false }),
     );
     m.position.set(dx, bowMesh.position.y + dy, -0.01);
-    m.scale.setScalar(sc);
     m.renderOrder = 3;
-    m.userData.op = op;
+    m.visible = false;
     bowInner.add(m);
     return m;
   });
-  const setBowShadow = (k) => bowShadows.forEach((m) => { m.material.opacity = m.userData.op * k; });
+
+  let bowPieces = null;
+  let bowDrawnP = -1;
+  function drawBow(pp) {
+    if (!bowPieces) return;
+    const q = bowPose(pp);
+    const g = bowCtx;
+    const S = BOW_PX;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, bowCanvas.width, bowCanvas.height);
+    g.setTransform(S, 0, 0, S, -BOW_VIEW.x * S, -BOW_VIEW.y * S);
+    const piece = (img, base, mirror, alpha = 1) => {
+      g.save();
+      g.globalAlpha = alpha;
+      base();
+      if (mirror) { g.translate(554, 0); g.scale(-1, 1); }
+      g.drawImage(img, BOW_VIEW.x, BOW_VIEW.y, BOW_VIEW.w, BOW_VIEW.h);
+      g.restore();
+    };
+    // Les pans sortent par le dessous du nœud : on ne garde que ce qui est sous sa base
+    g.save();
+    g.beginPath();
+    g.rect(0, 250, 600, 800);
+    g.clip();
+    for (const mirror of [false, true]) {
+      piece(bowPieces.tail, () => { g.translate(277, 232); g.scale(q.tsx, q.tsy); g.translate(-277, -232); }, mirror);
+    }
+    g.restore();
+    if (q.wop > 0.003) {
+      const wingBase = (s) => () => { g.translate(277, 221); g.rotate((s * q.rot * Math.PI) / 180); g.scale(q.ws, q.ws); g.translate(-277, -221); };
+      piece(bowPieces.under, wingBase(-1), false, q.wop);
+      piece(bowPieces.under, wingBase(1), true, q.wop);
+      piece(bowPieces.wing, wingBase(-1), false, q.wop);
+      piece(bowPieces.wing, wingBase(1), true, q.wop);
+    }
+    piece(bowPieces.knot, () => { g.translate(277, 221); g.rotate((q.krot * Math.PI) / 180); g.scale(q.k, q.k); g.translate(-277, -221); }, false);
+    bowTex.needsUpdate = true;
+    bowDrawnP = pp;
+  }
+
+  const ready = loadBowPieces(BOW_SVG).then((pieces) => {
+    bowPieces = pieces;
+    bowMesh.visible = true;
+    bowShadows.forEach((m) => { m.visible = true; });
+    drawBow(0);
+  });
 
   /* ───── Étincelles, pétales ───── */
   const sTex = starTexture();
@@ -490,25 +645,21 @@ export function createWrap(canvas, opts = {}) {
   }
 
   /* ───── Interaction ───── */
-  const PULL_FULL = () => 0.3 * Math.min(canvas.clientWidth, canvas.clientHeight);
-  let dragging = false, downX = 0, downY = 0, downT = 0, dragDX = 0, dragDY = 0, pull = 0;
-  const bowOff = new Vector3();
-  const bowVel = new Vector3();
-  let released = false;
+  // p : avancement du dénouage (0 = serré, 1 = défait). Il suit le doigt, puis file tout seul une fois validé.
+  let dragging = false, downX = 0, downY = 0, downT = 0, dragDX = 0, dragDY = 0;
+  let p = 0, pullTarget = 0;
   let bowBase = 1;
   let tickStage = 0;
   let hoverX = 0, hoverY = 0;
   let nudge = -1, nextNudge = 2.2;
-  let opened = false, openT = 0, burstDone = false, revealDone = false, finished = false;
+  let committed = false, opened = false, openT = 0, burstDone = false, revealDone = false, finished = false;
   let tapShake = 0;
-  let flightDir = new Vector3(0, 1, 0);
-  let spin = 0;
   const ts = reduced ? 2 : 1;
 
   canvas.style.touchAction = 'none';
   canvas.addEventListener('pointerdown', (e) => {
-    if (opened) return;
-    dragging = true; released = false;
+    if (committed || tapShake) return;
+    dragging = true;
     downX = e.clientX; downY = e.clientY; downT = performance.now();
     dragDX = dragDY = 0; tickStage = 0;
     canvas.setPointerCapture?.(e.pointerId);
@@ -517,27 +668,27 @@ export function createWrap(canvas, opts = {}) {
     const r = canvas.getBoundingClientRect();
     hoverX = ((e.clientX - r.left) / r.width) * 2 - 1;
     hoverY = ((e.clientY - r.top) / r.height) * 2 - 1;
-    if (!dragging || opened) return;
+    if (!dragging || committed) return;
     dragDX = e.clientX - downX;
     dragDY = e.clientY - downY;
-    pull = Math.hypot(dragDX, dragDY) / PULL_FULL();
-    const stage = Math.floor(clamp(pull, 0, 1) * 3);
+    pullTarget = Math.hypot(dragDX, dragDY) / (0.5 * Math.min(canvas.clientWidth, canvas.clientHeight));
+    const stage = Math.floor(clamp(pullTarget, 0, 1) * 3);
     if (stage > tickStage) { tickStage = stage; navigator.vibrate?.(6); }
-    if (pull >= 1) startOpen(dragDX, -dragDY);
+    if (pullTarget >= 1) commit();
   });
   const end = (e) => {
     if (!dragging) return;
     dragging = false;
-    if (opened) return;
+    if (committed) return;
     const dist = Math.hypot(dragDX, dragDY);
     const quick = performance.now() - downT < 600;
     if (e.type === 'pointerup' && dist < 10 && quick) {
-      tapShake = 0.01;
-      setTimeout(() => startOpen(0, 1), 520);
-    } else if (e.type === 'pointerup' && pull > 0.55) {
-      startOpen(dragDX, -dragDY);
+      pullTarget = 0;
+      shakeThenCommit();
+    } else if (e.type === 'pointerup' && p > 0.5) {
+      commit();
     } else {
-      released = true;
+      pullTarget = 0; // le nœud se resserre
     }
   };
   canvas.addEventListener('pointerup', end);
@@ -545,19 +696,28 @@ export function createWrap(canvas, opts = {}) {
   canvas.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (!opened && !tapShake) { tapShake = 0.01; setTimeout(() => startOpen(0, 1), 520); }
+      shakeThenCommit();
     }
   });
 
-  function startOpen(dx, dy) {
-    if (opened) return;
-    opened = true; openT = 0; dragging = false;
-    const len = Math.hypot(dx, dy) || 1;
-    flightDir.set(dx / len, dy / len, 0);
-    spin = (dx >= 0 ? -1 : 1) * rand(2.5, 4);
-    bowVel.set(flightDir.x * 3.2, flightDir.y * 3.2, 1.5);
+  function shakeThenCommit() {
+    if (committed || tapShake) return;
+    tapShake = 0.01;
+    setTimeout(commit, 520);
+  }
+
+  function commit() {
+    if (committed) return;
+    committed = true; dragging = false;
     navigator.vibrate?.(16);
     opts.onOpen?.();
+  }
+
+  // Le nœud est défait : le papier peut s'ouvrir
+  function startOpen() {
+    opened = true; openT = 0;
+    rib.top.visible = rib.bottom.visible = rib.hor.visible = false;
+    bow.visible = false;
   }
 
   /* ───── Mise en page ───── */
@@ -614,26 +774,11 @@ export function createWrap(canvas, opts = {}) {
     sparkles.material.uniforms.uTime.value = time;
     dust.material.uniforms.uTime.value = time;
 
-    const pxToWorld = H / (canvas.clientHeight || 1);
-    let spinZ = 0;
-    let scaleBow = 1;
-    let tailStretch = 1;
-
     if (!opened) {
-      // Le nœud suit le doigt, avec un peu de résistance ; au lâcher il revient en rebondissant
-      const target = new Vector3(dragging ? dragDX * pxToWorld * 0.8 : 0, dragging ? -dragDY * pxToWorld * 0.8 : 0, 0);
-      if (dragging) {
-        bowOff.lerp(target, 1 - Math.exp(-18 * dt));
-        bowVel.set(0, 0, 0);
-      } else {
-        bowVel.addScaledVector(target.sub(bowOff), 120 * dt).multiplyScalar(Math.exp(-7 * dt));
-        bowOff.addScaledVector(bowVel, dt);
-        pull = Math.max(0, pull - dt * 3);
-      }
-      const p = clamp(pull, 0, 1);
-      scaleBow = 1 - 0.14 * p;
-      tailStretch = 1 + 0.08 * p;
-      spinZ = clamp(bowOff.x * 0.35, -0.5, 0.5);
+      // p suit le doigt (avec un peu d'inertie), ou file seul une fois le nœud validé
+      if (committed) p = Math.min(1, p + dt * ts * 0.62);
+      else p += (clamp(pullTarget, 0, 1) - p) * (1 - Math.exp(-(dragging ? 16 : 9) * dt));
+      if (p < 0.0015 && !dragging && pullTarget <= 0) p = 0;
 
       // Petit appel pour inviter à tirer
       let wob = 0;
@@ -641,7 +786,7 @@ export function createWrap(canvas, opts = {}) {
         tapShake += dt;
         wob = Math.sin(tapShake * 38) * 0.07 * Math.exp(-tapShake * 4);
         if (tapShake > 0.9) tapShake = 0;
-      } else if (!dragging && !reduced) {
+      } else if (!dragging && !committed && !reduced) {
         if (nudge < 0 && time > nextNudge) nudge = 0;
         if (nudge >= 0) {
           nudge += dt / 0.9;
@@ -649,43 +794,39 @@ export function createWrap(canvas, opts = {}) {
           if (nudge >= 1) { nudge = -1; nextNudge = time + 2.6; }
         }
       }
-      const floatY = reduced ? 0 : Math.sin(time * 1.2) * 0.012;
-      bow.position.set(bowOff.x, bowOff.y + floatY, 0.14);
-      bowInner.rotation.z = spinZ + wob + (reduced ? 0 : Math.sin(time * 0.8) * 0.02);
-      bowInner.rotation.x = reduced ? 0 : -hoverY * 0.1 - 0.05 * p;
-      bowInner.rotation.y = reduced ? 0 : hoverX * 0.12;
-      bowInner.scale.setScalar(scaleBow * bowBase);
-      bowInner.scale.y *= tailStretch;
-      setBowShadow(1 - 0.3 * p);
+
+      if (Math.abs(p - bowDrawnP) > 0.002) drawBow(p);
+
+      // Le nœud descend avec le ruban du bas, celui du haut est tiré vers le haut,
+      // le ruban horizontal glisse d'un bloc
+      const slide = smooth(0.66, 1, p) * (H / 2 + 1.6);
+      const floatY = reduced || p > 0 ? 0 : Math.sin(time * 1.2) * 0.012;
+      bow.position.set(0, floatY - slide, 0.14);
+      const calm = 1 - smooth(0, 0.3, p);
+      bowInner.rotation.z = wob + (reduced ? 0 : Math.sin(time * 0.8) * 0.02 * calm);
+      bowInner.rotation.x = reduced ? 0 : (-hoverY * 0.1) * calm;
+      bowInner.rotation.y = reduced ? 0 : (hoverX * 0.12) * calm;
+      bowInner.scale.setScalar(bowBase);
+
+      rib.bottom.position.y = -slide;
+      rib.bottom.scale.x = 1 - 0.38 * smooth(0.45, 0.66, p);
+      rib.top.position.y = smooth(0.62, 1, p) * rib.topDist;
+      rib.hor.position.x = smooth(0.55, 1, p) * rib.horDist;
+      sparkles.material.uniforms.uFade.value = 1 - smooth(0.15, 0.7, p);
+
+      if (p >= 1) { sparkles.visible = false; startOpen(); }
     } else {
       openT += dt * ts;
       const T = openT;
 
-      // Envol du nœud
-      if (bow.visible) {
-        bowVel.z += 9 * dt;
-        bow.position.addScaledVector(bowVel, dt);
-        bowInner.rotation.z += spin * dt;
-        bowInner.scale.multiplyScalar(1 + 0.25 * dt);
-        bowShadows.forEach((m) => { m.material.opacity = Math.max(0, m.material.opacity - dt * 0.8); });
-        if (bow.position.z > D - 1.2 || T > 1.6) bow.visible = false;
-      }
-
-      if (T > 0.12 && !burstDone) {
+      if (T > 0.05 && !burstDone) {
         burstDone = true;
         burst();
         navigator.vibrate?.([20, 40, 30]);
         opts.onBurst?.();
       }
 
-      // 1) les rubans glissent hors de l'écran, chaque moitié dans sa direction
-      for (const r of ribbons) {
-        const u = clamp((T - 0.1) / 0.75, 0, 1);
-        r.group.position[r.axis === 'y' ? 'y' : 'x'] = r.dir * r.dist * u * u * (1.6 - 0.6 * u);
-        if (u >= 1) r.group.visible = false;
-      }
-
-      // 2) le papier s'ouvre en deux battants, comme des portes
+      // Le papier s'ouvre en deux battants, comme des portes
       let allGone = true;
       for (const d of doors) {
         const u = clamp((T - d.delay) / 1.25, 0, 1);
@@ -695,11 +836,9 @@ export function createWrap(canvas, opts = {}) {
       if (allGone) wrapG.visible = false;
 
       // Lueur qui jaillit derrière, puis s'éteint
-      glow.material.opacity = 0.5 * easeOutCubic((T - 0.3) / 0.6) * (1 - easeInOut((T - 1.2) / 0.9));
+      glow.material.opacity = 0.5 * easeOutCubic((T - 0.1) / 0.6) * (1 - easeInOut((T - 0.9) / 0.9));
 
-      if (T > 1.15 && !revealDone) { revealDone = true; opts.onReveal?.(); }
-      sparkles.material.uniforms.uFade.value = Math.max(0, 1 - T / 0.7);
-      if (T > 0.7) sparkles.visible = false;
+      if (T > 0.85 && !revealDone) { revealDone = true; opts.onReveal?.(); }
     }
 
     // Parallaxe de lumière (légère)
@@ -721,8 +860,9 @@ export function createWrap(canvas, opts = {}) {
 
   return {
     scene,
-    get opened() { return opened; },
-    open() { if (!opened) startOpen(0, 1); },
+    ready,
+    get opened() { return committed; },
+    open() { shakeThenCommit(); },
     dispose() {
       running = false;
       renderer.setAnimationLoop(null);
