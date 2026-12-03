@@ -244,7 +244,14 @@ async function loadBowPieces(url) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${BOW_VIEW.x} ${BOW_VIEW.y} ${BOW_VIEW.w} ${BOW_VIEW.h}" width="${w}" height="${h}"><defs>${defs}</defs>${body}</svg>`;
     const url2 = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url2); resolve(img); };
+    // On fige l'image en bitmap : étirer directement un SVG dans le canvas échoue sur certains mobiles
+    img.onload = () => {
+      URL.revokeObjectURL(url2);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c);
+    };
     img.onerror = reject;
     img.src = url2;
   });
@@ -502,6 +509,7 @@ export function createWrap(canvas, opts = {}) {
     const g = bowCtx;
     const S = BOW_PX;
     g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingQuality = 'high';
     g.clearRect(0, 0, bowCanvas.width, bowCanvas.height);
     g.setTransform(S, 0, 0, S, -BOW_VIEW.x * S, -BOW_VIEW.y * S);
     const piece = (img, base, mirror, alpha = 1) => {
