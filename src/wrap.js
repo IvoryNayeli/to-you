@@ -29,36 +29,14 @@ function canvasOf(w, h) {
   return [c, c.getContext('2d')];
 }
 
-function heartPath(g, x, y, r) {
-  g.beginPath();
-  g.moveTo(x, y + r);
-  g.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.75, y - r * 1.15, x, y - r * 0.4);
-  g.bezierCurveTo(x + r * 0.75, y - r * 1.15, x + r * 1.5, y - r * 0.1, x, y + r);
-  g.closePath();
-}
-
 function paperTextures(renderer) {
   const s = 512;
   const [c, g] = canvasOf(s, s);
-  g.fillStyle = '#b97a91';
+  g.fillStyle = '#fbf9f6';
   g.fillRect(0, 0, s, s);
-  const step = s / 4;
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 4; col++) {
-      const x = col * step + step / 2 + (row % 2 ? step / 2 : 0);
-      const y = row * step + step / 2;
-      for (const ox of [0, -s, s]) {
-        g.fillStyle = 'rgba(255, 238, 244, 0.5)';
-        heartPath(g, x + ox, y, 17);
-        g.fill();
-      }
-      g.fillStyle = 'rgba(255, 238, 244, 0.35)';
-      g.beginPath(); g.arc(x + step / 2, y + step / 2, 3.2, 0, TAU); g.fill();
-    }
-  }
   const img = g.getImageData(0, 0, s, s);
   for (let i = 0; i < img.data.length; i += 4) {
-    const n = (Math.random() - 0.5) * 16;
+    const n = (Math.random() - 0.5) * 12;
     img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
   }
   g.putImageData(img, 0, 0);
@@ -96,12 +74,12 @@ function satinTexture() {
   const w = 256;
   const [c, g] = canvasOf(w, 4);
   const band = (a, b, col) => { g.fillStyle = col; g.fillRect(Math.round(a * w), 0, Math.ceil((b - a) * w), 4); };
-  band(0, 1, '#86b6e2');
-  band(0.1, 0.9, '#8fbde6');
-  band(0.055, 0.075, '#bcd8f2');
-  band(0.925, 0.945, '#bcd8f2');
-  band(0, 0.02, '#3d6491');
-  band(0.98, 1, '#3d6491');
+  band(0, 1, '#a5667b');
+  band(0.1, 0.9, '#b57a8f');
+  band(0.055, 0.075, '#e3cfd6');
+  band(0.925, 0.945, '#e3cfd6');
+  band(0, 0.02, '#5e3146');
+  band(0.98, 1, '#5e3146');
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   return t;
@@ -242,7 +220,7 @@ function makeSparkles(count, palette, tex, driftAmp) {
 /* ───────────── Scène ───────────── */
 
 export function createWrap(canvas, opts = {}) {
-  const BOW_IMAGE = opts.bowImage || 'img/bow.webp';
+  const BOW_IMAGE = opts.bowImage || 'img/bow.webp?v=7';
   const reduced = !!opts.reducedMotion;
   let dprCap = 2;
   const dpr = () => Math.min(window.devicePixelRatio || 1, dprCap);
@@ -265,7 +243,7 @@ export function createWrap(canvas, opts = {}) {
   const key = new DirectionalLight(0xfff1e2, 2.4);
   key.position.set(-2.5, 3.5, 5);
   scene.add(key);
-  const rim = new DirectionalLight(0xb7d6ff, 0.9);
+  const rim = new DirectionalLight(0xfff3e6, 0.6);
   rim.position.set(3, -2, 3);
   scene.add(rim);
   scene.add(new HemisphereLight(0xffffff, 0xe6d3da, 0.5));
@@ -275,14 +253,15 @@ export function createWrap(canvas, opts = {}) {
   bump.repeat.set(3, 3);
   const paperMat = new MeshPhysicalMaterial({
     map, bumpMap: bump, bumpScale: 1.1, roughness: 0.55, metalness: 0,
-    sheen: 0.8, sheenRoughness: 0.5, sheenColor: new Color(0xffd9e4),
+    sheen: 0.3, sheenRoughness: 0.5, sheenColor: new Color(0xfff6ea),
+    color: new Color(0.68, 0.7, 0.72), toneMapped: false,
   });
-  const liningMat = new MeshStandardMaterial({ color: 0xfaeee8, roughness: 0.85, side: BackSide });
+  const liningMat = new MeshStandardMaterial({ color: 0xfbf9f6, roughness: 0.85, side: BackSide });
   const satinMap = satinTexture();
   const ribbonMat = new MeshBasicMaterial({ map: satinMap, side: DoubleSide, toneMapped: false });
   const shadowTex = stripShadowTexture();
   const stripShadowMat = new MeshBasicMaterial({
-    color: 0x3c1432, alphaMap: shadowTex, opacity: 0.28, transparent: true, depthWrite: false,
+    color: 0x3a1f2c, alphaMap: shadowTex, opacity: 0.22, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1,
   });
 
@@ -293,7 +272,7 @@ export function createWrap(canvas, opts = {}) {
   const glow = new Mesh(
     new PlaneGeometry(1, 1),
     new MeshBasicMaterial({
-      color: 0xffdcaa, alphaMap: radialAlpha([[0, 255], [0.45, 190], [1, 0]]),
+      color: 0xfbf9f6, alphaMap: radialAlpha([[0, 255], [0.45, 190], [1, 0]]),
       transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
     }),
   );
@@ -395,7 +374,7 @@ export function createWrap(canvas, opts = {}) {
   const bowShadows = [[0.05, -0.065, 1.02, 0.2], [0.085, -0.1, 1.07, 0.1]].map(([dx, dy, sc, op]) => {
     const m = new Mesh(
       bowMesh.geometry,
-      new MeshBasicMaterial({ map: bowTex, color: 0x3c1432, transparent: true, opacity: op, depthTest: false, depthWrite: false, toneMapped: false }),
+      new MeshBasicMaterial({ map: bowTex, color: 0x3a1f2c, transparent: true, opacity: op, depthTest: false, depthWrite: false, toneMapped: false }),
     );
     m.position.set(dx, bowMesh.position.y + dy, -0.01);
     m.scale.setScalar(sc);
@@ -408,19 +387,19 @@ export function createWrap(canvas, opts = {}) {
 
   /* ───── Étincelles, pétales ───── */
   const sTex = starTexture();
-  const sparkles = makeSparkles(26, ['#fff3d6', '#ffe6a8', '#ffffff', '#d4e8ff'], sTex, 0.05);
+  const sparkles = makeSparkles(16, ['#c2a4af', '#a5667b', '#d9c3ca', '#ffffff'], sTex, 0.05);
   sparkles.position.z = 0.2;
   if (!reduced) scene.add(sparkles);
 
   const DUST = 90;
-  const dust = makeSparkles(DUST, ['#f3c76a', '#ffe9b0', '#a9d0f3', '#f0b8c9', '#ffffff'], sTex, 0);
+  const dust = makeSparkles(DUST, ['#fbf9f6', '#e3cfd6', '#c2a4af', '#a5667b', '#ffffff'], sTex, 0);
   dust.visible = false;
   const dustVel = new Float32Array(DUST * 3);
   const dustLife = new Float32Array(DUST);
   scene.add(dust);
 
   const PETALS = reduced ? 50 : 150;
-  const petalColors = ['#c9899f', '#e3b3c4', '#f4d6df', '#fbf1ea', '#8ec0ee', '#bcd9f4'];
+  const petalColors = ['#a5667b', '#c2a4af', '#d9c3ca', '#fbf9f6', '#8a4d63', '#e3cfd6'];
   const petalMesh = new InstancedMesh(petalGeometry(), new MeshStandardMaterial({ side: DoubleSide, roughness: 0.6 }), PETALS);
   petalMesh.frustumCulled = false;
   const tmpC = new Color();

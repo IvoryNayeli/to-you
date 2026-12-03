@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="20 36 514 480" width="514" height="480">
-  <!-- Palette douce : bleus poudrés, contour bleu-gris -->
+  <!-- Palette du site : rose #a5667b (mots en italique), contour #5e3146 -->
   <defs>
     <linearGradient id="wingBase" gradientUnits="userSpaceOnUse" x1="30" y1="120" x2="240" y2="220">
-      <stop offset="0" stop-color="#9cc6ea"/>
-      <stop offset="0.55" stop-color="#7fb2e0"/>
-      <stop offset="1" stop-color="#6a9fd0"/>
+      <stop offset="0" stop-color="#c28a9d"/>
+      <stop offset="0.55" stop-color="#a5667b"/>
+      <stop offset="1" stop-color="#93586d"/>
     </linearGradient>
     <linearGradient id="tailBase" gradientUnits="userSpaceOnUse" x1="60" y1="330" x2="230" y2="480">
-      <stop offset="0" stop-color="#8fbde6"/>
-      <stop offset="1" stop-color="#74a8d8"/>
+      <stop offset="0" stop-color="#b07489"/>
+      <stop offset="1" stop-color="#9a6075"/>
     </linearGradient>
     <linearGradient id="knotBase" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#a8cdee"/>
-      <stop offset="0.6" stop-color="#86b6e2"/>
-      <stop offset="1" stop-color="#6598c8"/>
+      <stop offset="0" stop-color="#c795a7"/>
+      <stop offset="0.6" stop-color="#a5667b"/>
+      <stop offset="1" stop-color="#8e5368"/>
     </linearGradient>
 
     <path id="wingShape" d="M 238 190 C 205 150 150 92 112 56 C 100 46 86 46 80 58 C 48 110 22 172 28 218 C 30 258 40 284 54 300 C 112 308 190 272 238 232 Z"/>
@@ -24,36 +24,36 @@
     <g id="tailL">
       <use xlink:href="#tailShape" fill="url(#tailBase)"/>
       <g clip-path="url(#tailClip)">
-        <path d="M 244 258 L 236 300 C 226 340 210 370 196 392 L 192 330 C 200 306 214 280 244 258 Z" fill="#5b8dbf"/>
-        <path d="M 244 258 L 240 280 C 230 296 220 310 214 326 C 218 300 228 276 244 258 Z" fill="#4a7aab"/>
-        <path d="M 92 322 L 120 392 L 128 392 L 112 330 Z" fill="#6498c8"/>
-        <path d="M 98 336 C 116 328 138 332 144 342 C 124 346 108 352 98 360 C 92 352 92 342 98 336 Z" fill="#cfe3f6"/>
-        <path d="M 142 384 C 156 372 170 384 176 408 C 160 404 148 396 142 384 Z" fill="#bcd8f2"/>
-        <path d="M 60 386 L 92 346 L 96 356 L 70 390 Z" fill="#dbeaf8" opacity="0.9"/>
+        <path d="M 244 258 L 236 300 C 226 340 210 370 196 392 L 192 330 C 200 306 214 280 244 258 Z" fill="#8a4d63"/>
+        <path d="M 244 258 L 240 280 C 230 296 220 310 214 326 C 218 300 228 276 244 258 Z" fill="#744056"/>
+        <path d="M 92 322 L 120 392 L 128 392 L 112 330 Z" fill="#94566c"/>
+        <path d="M 98 336 C 116 328 138 332 144 342 C 124 346 108 352 98 360 C 92 352 92 342 98 336 Z" fill="#efe1e6"/>
+        <path d="M 142 384 C 156 372 170 384 176 408 C 160 404 148 396 142 384 Z" fill="#e3cfd6"/>
+        <path d="M 60 386 L 92 346 L 96 356 L 70 390 Z" fill="#f1e6ea" opacity="0.9"/>
       </g>
-      <use xlink:href="#tailShape" fill="none" stroke="#3d6491" stroke-width="3" stroke-linejoin="round"/>
+      <use xlink:href="#tailShape" fill="none" stroke="#5e3146" stroke-width="3" stroke-linejoin="round"/>
     </g>
 
     <g id="underL">
-      <path d="M 56 298 C 112 306 190 272 238 230 L 238 244 C 196 280 128 312 82 312 C 62 312 50 306 56 298 Z" fill="#4a7aab" stroke="#3d6491" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M 56 298 C 112 306 190 272 238 230 L 238 244 C 196 280 128 312 82 312 C 62 312 50 306 56 298 Z" fill="#744056" stroke="#5e3146" stroke-width="3" stroke-linejoin="round"/>
     </g>
 
     <g id="wingL">
       <use xlink:href="#wingShape" fill="url(#wingBase)"/>
       <g clip-path="url(#wingClip)">
-        <path d="M 30 150 C 34 200 40 250 56 296 L 84 300 C 62 250 58 190 74 110 Z" fill="#b5d6f1"/>
-        <path d="M 50 170 C 74 220 140 244 190 232 C 214 226 228 218 238 210 L 238 234 C 190 274 112 306 54 300 C 40 260 34 210 50 170 Z" fill="#6498c8"/>
-        <path d="M 96 270 C 140 270 196 250 238 214 L 238 234 C 190 272 140 290 96 296 Z" fill="#5384b6"/>
-        <path d="M 92 158 C 120 148 160 154 192 180 C 196 184 190 186 184 184 C 152 172 118 170 96 168 C 88 166 86 160 92 158 Z" fill="#d5e8f7"/>
-        <path d="M 100 138 C 102 124 126 120 152 128 C 192 140 220 166 238 192 C 202 176 152 160 114 154 C 104 152 99 146 100 138 Z" fill="#5b8dbf"/>
-        <path d="M 150 140 C 186 152 216 172 238 196 L 238 208 C 214 190 180 168 140 156 Z" fill="#4a7aab"/>
-        <path d="M 238 196 L 238 232 C 220 244 200 252 180 256 C 206 240 226 220 238 196 Z" fill="#44729f"/>
-        <path d="M 112 78 C 98 96 86 120 78 150 C 94 124 112 100 132 84 Z" fill="#e2effa"/>
-        <path d="M 96 68 C 60 118 38 174 42 218 C 44 252 52 276 64 292" stroke="#eef6fd" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <path d="M 70 292 C 120 298 182 266 224 232" stroke="#eef6fd" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <path d="M 60 232 C 80 262 130 278 176 262" stroke="#3f6e9e" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
+        <path d="M 30 150 C 34 200 40 250 56 296 L 84 300 C 62 250 58 190 74 110 Z" fill="#d9b3c0"/>
+        <path d="M 50 170 C 74 220 140 244 190 232 C 214 226 228 218 238 210 L 238 234 C 190 274 112 306 54 300 C 40 260 34 210 50 170 Z" fill="#94566c"/>
+        <path d="M 96 270 C 140 270 196 250 238 214 L 238 234 C 190 272 140 290 96 296 Z" fill="#81495f"/>
+        <path d="M 92 158 C 120 148 160 154 192 180 C 196 184 190 186 184 184 C 152 172 118 170 96 168 C 88 166 86 160 92 158 Z" fill="#f3e8ec"/>
+        <path d="M 100 138 C 102 124 126 120 152 128 C 192 140 220 166 238 192 C 202 176 152 160 114 154 C 104 152 99 146 100 138 Z" fill="#8a4d63"/>
+        <path d="M 150 140 C 186 152 216 172 238 196 L 238 208 C 214 190 180 168 140 156 Z" fill="#744056"/>
+        <path d="M 238 196 L 238 232 C 220 244 200 252 180 256 C 206 240 226 220 238 196 Z" fill="#6a3a4f"/>
+        <path d="M 112 78 C 98 96 86 120 78 150 C 94 124 112 100 132 84 Z" fill="#f8f0f3"/>
+        <path d="M 96 68 C 60 118 38 174 42 218 C 44 252 52 276 64 292" stroke="#fbf9f6" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M 70 292 C 120 298 182 266 224 232" stroke="#fbf9f6" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M 60 232 C 80 262 130 278 176 262" stroke="#5e3146" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.7"/>
       </g>
-      <use xlink:href="#wingShape" fill="none" stroke="#3d6491" stroke-width="3.2" stroke-linejoin="round"/>
+      <use xlink:href="#wingShape" fill="none" stroke="#5e3146" stroke-width="3.2" stroke-linejoin="round"/>
     </g>
   </defs>
 
@@ -68,13 +68,13 @@
   <rect x="237" y="177" width="80" height="88" rx="15" fill="url(#knotBase)"/>
   <clipPath id="knotClip"><rect x="237" y="177" width="80" height="88" rx="15"/></clipPath>
   <g clip-path="url(#knotClip)">
-    <rect x="237" y="243" width="80" height="24" fill="#5f93c4"/>
-    <rect x="270" y="177" width="47" height="66" fill="#7aaedd" opacity="0.55"/>
-    <path d="M 243 186 C 250 182 262 184 262 196 L 262 236 C 262 246 250 248 244 242 Z" fill="#cfe3f6"/>
-    <path d="M 286 186 C 298 184 308 190 308 202 L 308 226 C 296 230 288 224 286 214 Z" fill="#bcd8f2" opacity="0.85"/>
-    <rect x="237" y="177" width="80" height="9" fill="#e4f0fa" opacity="0.75"/>
+    <rect x="237" y="243" width="80" height="24" fill="#93566b"/>
+    <rect x="270" y="177" width="47" height="66" fill="#b57a8f" opacity="0.55"/>
+    <path d="M 243 186 C 250 182 262 184 262 196 L 262 236 C 262 246 250 248 244 242 Z" fill="#efe1e6"/>
+    <path d="M 286 186 C 298 184 308 190 308 202 L 308 226 C 296 230 288 224 286 214 Z" fill="#e3cfd6" opacity="0.85"/>
+    <rect x="237" y="177" width="80" height="9" fill="#f8f0f3" opacity="0.75"/>
   </g>
-  <path d="M 262 178 L 262 264 M 298 178 L 298 264" stroke="#3d6491" stroke-width="2.4" fill="none"/>
-  <path d="M 239 244 C 262 252 296 252 315 244" stroke="#44729f" stroke-width="2.4" fill="none"/>
-  <rect x="237" y="177" width="80" height="88" rx="15" fill="none" stroke="#3d6491" stroke-width="3.2"/>
+  <path d="M 262 178 L 262 264 M 298 178 L 298 264" stroke="#5e3146" stroke-width="2.4" fill="none"/>
+  <path d="M 239 244 C 262 252 296 252 315 244" stroke="#5e3146" stroke-width="2.4" fill="none"/>
+  <rect x="237" y="177" width="80" height="88" rx="15" fill="none" stroke="#5e3146" stroke-width="3.2"/>
 </svg>

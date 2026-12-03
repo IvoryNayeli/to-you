@@ -389,16 +389,19 @@ textarea:focus-visible,
 .pull-hint {
   position: fixed;
   z-index: 6;
-  left: 0;
-  right: 0;
+  left: 50%;
   bottom: max(26px, env(safe-area-inset-bottom));
   margin: 0;
+  padding: 8px 20px 12px;
+  transform: translateX(-50%);
   text-align: center;
   font-family: var(--serif);
   font-style: italic;
-  font-size: 1.15rem;
-  color: #fff7f2;
-  text-shadow: 0 1px 10px rgba(80, 30, 60, 0.6);
+  font-size: 1.1rem;
+  color: var(--rose-ink);
+  background: rgba(251, 249, 246, 0.94);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px -14px rgba(60, 20, 50, 0.6), 0 0 0 1px var(--line-soft);
   pointer-events: none;
   transition: opacity 0.5s ease;
 }
@@ -430,11 +433,8 @@ textarea:focus-visible,
 
 /* Repli sans WebGL : papier et ruban en CSS */
 .no-gl {
-  background:
-    radial-gradient(circle, rgba(255, 238, 244, 0.5) 2px, transparent 3px) 0 0 / 36px 36px,
-    linear-gradient(160deg, #c98fa4, #b97a91);
+  background: #fbf9f6;
 }
-.no-gl::before { display: none; }
 .no-gl::after {
   content: '';
   position: fixed;
@@ -442,8 +442,8 @@ textarea:focus-visible,
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(90deg, transparent calc(50% - 22px), #6fb2ee calc(50% - 22px), #8ec6f6 50%, #5aa5e8 calc(50% + 22px), transparent calc(50% + 22px)),
-    linear-gradient(0deg, transparent calc(55% - 22px), #6fb2ee calc(55% - 22px), #8ec6f6 55%, #5aa5e8 calc(55% + 22px), transparent calc(55% + 22px));
+    linear-gradient(90deg, transparent calc(50% - 22px), #a5667b calc(50% - 22px), #b57a8f 50%, #a5667b calc(50% + 22px), transparent calc(50% + 22px)),
+    linear-gradient(0deg, transparent calc(55% - 22px), #a5667b calc(55% - 22px), #b57a8f 55%, #a5667b calc(55% + 22px), transparent calc(55% + 22px));
   transition: opacity 0.6s ease;
 }
 .no-gl.is-open { background: var(--cream); }

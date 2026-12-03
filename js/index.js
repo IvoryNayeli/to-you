@@ -1,4 +1,4 @@
-import { createWrap } from './wrap.bundle.js?v=5';
+import { createWrap } from './wrap.bundle.js?v=14';
 
 const canvas = document.getElementById('gift-canvas');
 const tag = document.getElementById('tag');
